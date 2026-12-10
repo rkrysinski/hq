@@ -301,8 +301,13 @@ func findOrCreateSandbox(out io.Writer, d deps, all []sbx.Sandbox, root string, 
 // of the default setup, for scripts and tests.
 const (
 	templateEnv  = "HQ_SBX_TEMPLATE"
+	pullEnv      = "HQ_SBX_PULL"
 	staticMCPEnv = "HQ_SBX_STATIC_MCP" // comma-separated
 )
+
+// defaultPullFrom is where a pull policy hq chose itself comes from
+// (sbx.DefaultPull), for sbx's error about it.
+const defaultPullFrom = "hq's default for an image named with its registry"
 
 // sandboxSpec is what hq creates the sandbox of a setup with: the sbx
 // options, the sandbox's name included (none for the default: sbx's own);
@@ -316,7 +321,8 @@ type sandboxSpec struct {
 
 // sandboxSpecOf reads the settings hq creates a sandbox of the setup with
 // (#58, #135), from the preferences file, those of the default each from
-// its environment variable when set. The setup's sandbox name is left for
+// its environment variable when set; with no pull policy set, the image's
+// default (sbx.DefaultPull, #372). The setup's sandbox name is left for
 // the caller, who knows the repository. An unknown setup is refused, and
 // so is any while the file's setups are wrong (prefs.InFile), naming it.
 func sandboxSpecOf(d deps, setup string) (sandboxSpec, error) {
@@ -356,6 +362,14 @@ func sandboxSpecOf(d deps, setup string) (sandboxSpec, error) {
 	}
 	if r.Provider = strings.TrimSpace(p.Provider); r.Provider != "" {
 		named = append(named, key+"provider "+r.Provider, "")
+	}
+	// Last, so that hq's own default does not split the file's settings.
+	if r.Pull = strings.TrimSpace(env(pullEnv)); r.Pull != "" {
+		named = append(named, key+"pull "+r.Pull, pullEnv)
+	} else if r.Pull = strings.TrimSpace(p.Pull); r.Pull != "" {
+		named = append(named, key+"pull "+r.Pull, "")
+	} else if r.Pull = sbx.DefaultPull(r.Template); r.Pull != "" {
+		named = append(named, key+"pull "+r.Pull, defaultPullFrom)
 	}
 	// Settings from the same place share its name: "a, b (where)".
 	for i := 0; i < len(named); i += 2 {

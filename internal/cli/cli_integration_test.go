@@ -299,6 +299,44 @@ func TestNewCreatesSandboxWithTheSettingsOfThePreferencesFile(t *testing.T) {
 	}
 }
 
+// hq new gives sbx --pull always for an image named with its registry, on
+// both ways of creating a sandbox, and nothing for a local tag, whose
+// sandbox sbx creates by its own policy; sbx's error names the policy and
+// where it came from (#372).
+func TestNewPullsAnImageNamedWithItsRegistryOnBothPaths(t *testing.T) {
+	cfg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	file := filepath.Join(cfg, "hq", "preferences.json")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(`{"sandbox":{"template":"ghcr.io/o/i:latest"},"sandboxes":{"local":{"template":"ghcr.io/o/i:latest","model":"qwen-local"},"built":{"template":"sbx-image:local"}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h := newRealHQ(t)
+	h.cwd = testutil.GitRepo(t, "app")
+	for _, args := range [][]string{{"new", "42"}, {"new", "43", "--setup", "local"}, {"new", "44", "--setup", "built"}} {
+		if code, _, errOut := h.run(args...); code != 0 {
+			t.Fatalf("%q: exit %d %s", args, code, errOut)
+		}
+	}
+	log, _ := os.ReadFile(os.Getenv("SBX_STUB_DIR") + "/creates.log")
+	lines := strings.Split(strings.TrimSpace(string(log)), "\n")
+	if len(lines) != 3 || !strings.HasPrefix(lines[0], "--no-progress --template ghcr.io/o/i:latest --pull always claude F:") ||
+		!strings.HasPrefix(lines[1], "run --detach --name hq-local-app --template ghcr.io/o/i:latest --pull always --model qwen-local claude F:") ||
+		!strings.HasPrefix(lines[2], "--no-progress --name hq-built-app --template sbx-image:local claude F:") {
+		t.Fatalf("created with %q", lines)
+	}
+
+	h.cwd = testutil.GitRepo(t, "lib")
+	t.Setenv("HQ_SBX_PULL", "missing")
+	t.Setenv("SBX_STUB_CREATE_ERR", "pull access denied")
+	code, _, errOut := h.run("new", "b")
+	if want := "error: pull access denied; created with sandbox.template ghcr.io/o/i:latest (" + file + "), sandbox.pull missing (HQ_SBX_PULL)\n"; code != ExitEnvironment || !strings.HasSuffix(errOut, want) {
+		t.Fatalf("exit %d %q", code, errOut)
+	}
+}
+
 // A repository has a sandbox per setup on one workspace: hq new with a
 // setup creates and then reuses hq-<setup>-<dir>, with the setup's model
 // through sbx run --detach, beside the default sandbox, which agents

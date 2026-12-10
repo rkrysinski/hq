@@ -57,6 +57,28 @@ func TestCreateWithTemplateAndStaticMCP(t *testing.T) {
 	}
 }
 
+// The pull policy reaches sbx on both ways of creating a sandbox: sbx
+// create, and sbx run --detach for a setup with a model (#372).
+func TestCreateGivesThePullPolicyOnBothPaths(t *testing.T) {
+	bin, dir := testutil.SbxStub(t)
+	c := Client{Run: proc.Exec{}, Platform: platformtest.Fake{Sbx: bin}}
+	if err := c.Create("/w/app", Options{Template: "ghcr.io/o/i:latest", Pull: "always"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Create("/w/app", Options{Name: "hq-local-app", Template: "ghcr.io/o/i:latest", Pull: "always", Model: "qwen-local"}); err != nil {
+		t.Fatal(err)
+	}
+	log, _ := os.ReadFile(dir + "/creates.log")
+	if got := strings.Split(strings.TrimSpace(string(log)), "\n"); len(got) != 2 ||
+		got[0] != `--no-progress --template ghcr.io/o/i:latest --pull always claude F:\w\app` ||
+		got[1] != `run --detach --name hq-local-app --template ghcr.io/o/i:latest --pull always --model qwen-local claude F:\w\app` {
+		t.Fatalf("created with %q", got)
+	}
+	if all, _ := c.List(); len(all) != 2 {
+		t.Fatalf("%+v", all)
+	}
+}
+
 // A repository's sandboxes of several setups, on one workspace, are told
 // apart by name: a setup's is created under its name, through sbx run
 // --detach with a model, and found again beside the default (#135).

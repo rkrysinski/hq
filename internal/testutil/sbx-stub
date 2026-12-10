@@ -15,7 +15,8 @@
 # With SBX_STUB_BOOT set to a path, `run` starts a sandbox that is not
 # running only once that file exists, as sbx takes a while to start one
 # before the session begins. `create` and `run --detach` log their
-# arguments to creates.log (the latter after `run --detach`),
+# arguments to creates.log (the latter after `run --detach`), the pull
+# policy (--pull) among them (#372),
 # and with SBX_STUB_CREATE_ERR set fails with that error, as sbx does for a
 # template or MCP server it cannot find. With SBX_STUB_LOG set to a path,
 # every call is appended to that file with the time it came, to tell which
@@ -68,7 +69,7 @@ create() {
     while [ $# -gt 0 ]; do
         case $1 in
         --name) name=$2; shift ;;
-        --template | -t | --static-mcp | --model | --provider) shift ;;
+        --template | -t | --pull | --static-mcp | --model | --provider) shift ;;
         -q | --quiet | --no-progress | --detached | --detach | -d | claude | run) ;;
         *) ws=$1 ;;
         esac

@@ -165,7 +165,7 @@ Whether an agent is at a dialog, whose (the one its hooks reported, Claude's own
 _Avoid_: dialog state, open dialog flag, needs-input check
 
 **Setup**:
-A named configuration a sandbox is created with: an image, MCP servers, and a model with where it is served from. `default` is the `sandbox` object of the preferences file and what an agent gets without one; the others are under `sandboxes`. A repository has one sandbox per setup it is used with, and an agent runs in the sandbox of the setup it was started on. Not a capture setup.
+A named configuration a sandbox is created with: an image and how it is fetched, MCP servers, and a model with where it is served from. `default` is the `sandbox` object of the preferences file and what an agent gets without one; the others are under `sandboxes`. A repository has one sandbox per setup it is used with, and an agent runs in the sandbox of the setup it was started on. Not a capture setup.
 _Avoid_: profile, model setting, flavour, sandbox type
 
 **Capture setup**:

@@ -47,12 +47,15 @@ type Prefs struct {
 	badSetups error
 }
 
-// Sandbox is a setup: the image (sbx create --template), the MCP servers
-// registered with sbx mcp add (--static-mcp), and the model and its
-// provider (sbx run --model, --provider), which only a setup under
-// "sandboxes" has. Empty is sbx's defaults.
+// Sandbox is a setup: the image (sbx create --template) and how sbx
+// fetches it (--pull, #372), the MCP servers registered with sbx mcp add
+// (--static-mcp), and the model and its provider (sbx run --model,
+// --provider), which only a setup under "sandboxes" has. Empty is sbx's
+// defaults, but for the pull policy of an image named with its registry
+// (sbx.DefaultPull).
 type Sandbox struct {
 	Template  string   `json:"template,omitempty"`
+	Pull      string   `json:"pull,omitempty"`
 	StaticMCP []string `json:"staticMcp,omitempty"`
 	Model     string   `json:"model,omitempty"`
 	Provider  string   `json:"provider,omitempty"`
@@ -95,7 +98,7 @@ func (p Prefs) Setup(name string) (Sandbox, error) {
 		return Sandbox{}, ErrDefaultUnderSandboxes
 	}
 	if name == DefaultSetup {
-		return Sandbox{Template: p.Sandbox.Template, StaticMCP: p.Sandbox.StaticMCP}, nil
+		return Sandbox{Template: p.Sandbox.Template, Pull: p.Sandbox.Pull, StaticMCP: p.Sandbox.StaticMCP}, nil
 	}
 	s, ok := p.Sandboxes[name]
 	if !ok {
@@ -174,7 +177,7 @@ func settingsForm(at string, raw json.RawMessage) error {
 	if err := json.Unmarshal(raw, &settings); err != nil {
 		return formError(at, "an object of settings", err)
 	}
-	for _, key := range []string{"template", "model", "provider"} {
+	for _, key := range []string{"template", "pull", "model", "provider"} {
 		var s string
 		if v, ok := settings[key]; ok {
 			if err := json.Unmarshal(v, &s); err != nil {
