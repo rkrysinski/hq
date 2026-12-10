@@ -305,14 +305,17 @@ func TestCreateGivesSbxItsOwnPathAndCommand(t *testing.T) {
 	}
 }
 
-// The template and static MCP servers go to sbx create only when set (#58).
-func TestCreateGivesTheTemplateAndStaticMCPServersWhenSet(t *testing.T) {
+// The template, its pull policy and the static MCP servers go to sbx
+// create only when set (#58, #372).
+func TestCreateGivesTheTemplatePullPolicyAndStaticMCPServersWhenSet(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		o    Options
 		want []string
 	}{
 		{"template", Options{Template: "sbx-image:local"}, []string{"--template", "sbx-image:local"}},
+		{"pull policy", Options{Template: "ghcr.io/o/i:latest", Pull: "always"}, []string{"--template", "ghcr.io/o/i:latest", "--pull", "always"}},
+		{"pull policy alone", Options{Pull: "missing"}, []string{"--pull", "missing"}},
 		{"servers", Options{StaticMCP: []string{"pencil", "docs"}}, []string{"--static-mcp", "pencil,docs"}},
 		{"both", Options{Template: "ghcr.io/o/i:latest", StaticMCP: []string{"pencil"}}, []string{"--template", "ghcr.io/o/i:latest", "--static-mcp", "pencil"}},
 	} {
@@ -339,6 +342,8 @@ func TestCreateANamedSandboxAndOneWithAModel(t *testing.T) {
 			[]string{"sbx", "create", "--no-progress", "--name", "hq-local-app", "--template", "img:x", "claude", `F:\w\app`}},
 		{"with a model", Options{Name: "hq-local-app", Template: "img:x", StaticMCP: []string{"docs"}, Model: "qwen-local", Provider: "lmstudio"},
 			[]string{"sbx", "run", "--detach", "--name", "hq-local-app", "--template", "img:x", "--static-mcp", "docs", "--model", "qwen-local", "--provider", "lmstudio", "claude", `F:\w\app`}},
+		{"with a model and a pull policy", Options{Name: "hq-local-app", Template: "ghcr.io/o/i:latest", Pull: "always", Model: "qwen-local"},
+			[]string{"sbx", "run", "--detach", "--name", "hq-local-app", "--template", "ghcr.io/o/i:latest", "--pull", "always", "--model", "qwen-local", "claude", `F:\w\app`}},
 		{"a provider alone", Options{Name: "hq-p-app", Provider: "lmstudio"},
 			[]string{"sbx", "run", "--detach", "--name", "hq-p-app", "--provider", "lmstudio", "claude", `F:\w\app`}},
 	} {
@@ -348,6 +353,29 @@ func TestCreateANamedSandboxAndOneWithAModel(t *testing.T) {
 		}
 		if !reflect.DeepEqual(r.args, c.want) {
 			t.Errorf("%s: args %q", c.name, r.args)
+		}
+	}
+}
+
+// An image named with its registry is pulled at every creation; a local
+// tag, a Docker Hub name and no image are left to sbx's own policy, told
+// apart as Docker tells a registry from a Docker Hub namespace (#372).
+func TestDefaultPullIsAlwaysForAnImageNamedWithItsRegistry(t *testing.T) {
+	for template, want := range map[string]string{
+		"ghcr.io/o/sbx-image:latest":           "always",
+		"registry.example.com:5000/i:1":        "always",
+		"localhost:5000/i:dev":                 "always",
+		"localhost/i:dev":                      "always",
+		"Registry/i:dev":                       "always",
+		"ghcr.io/o/i@sha256:0123":              "always",
+		"sbx-image:local":                      "",
+		"sbx-image.v2:local":                   "",
+		"o/i:dev":                              "",
+		"docker/sandbox-templates:claude-code": "",
+		"":                                     "",
+	} {
+		if got := DefaultPull(template); got != want {
+			t.Errorf("%q: %q, want %q", template, got, want)
 		}
 	}
 }

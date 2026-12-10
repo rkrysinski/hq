@@ -137,8 +137,8 @@ func TestNewCreatesSandboxWhenRepositoryHasNone(t *testing.T) {
 }
 
 // Without settings hq creates the sandbox with sbx's defaults; with them,
-// the template and MCP servers of the preferences file, each overridden by
-// its environment variable (#58).
+// the template, its pull policy and the MCP servers of the preferences
+// file, each overridden by its environment variable (#58, #372).
 func TestNewCreatesSandboxWithTheSandboxSettings(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -149,12 +149,26 @@ func TestNewCreatesSandboxWithTheSandboxSettings(t *testing.T) {
 		{"none", prefs.Sandbox{}, nil, sbx.Options{}},
 		{"from the file", prefs.Sandbox{Template: "sbx-image:local", StaticMCP: []string{"pencil", " ", "docs "}}, nil,
 			sbx.Options{Template: "sbx-image:local", StaticMCP: []string{"pencil", "docs"}}},
-		{"the environment wins", prefs.Sandbox{Template: "sbx-image:local", StaticMCP: []string{"pencil"}},
-			map[string]string{"HQ_SBX_TEMPLATE": "ghcr.io/o/i:latest", "HQ_SBX_STATIC_MCP": "a, b,"},
-			sbx.Options{Template: "ghcr.io/o/i:latest", StaticMCP: []string{"a", "b"}}},
-		{"an empty variable is unset", prefs.Sandbox{StaticMCP: []string{"pencil"}},
-			map[string]string{"HQ_SBX_TEMPLATE": " ", "HQ_SBX_STATIC_MCP": ","},
-			sbx.Options{StaticMCP: []string{"pencil"}}},
+		{"the environment wins", prefs.Sandbox{Template: "sbx-image:local", Pull: "never", StaticMCP: []string{"pencil"}},
+			map[string]string{"HQ_SBX_TEMPLATE": "ghcr.io/o/i:latest", "HQ_SBX_PULL": " missing ", "HQ_SBX_STATIC_MCP": "a, b,"},
+			sbx.Options{Template: "ghcr.io/o/i:latest", Pull: "missing", StaticMCP: []string{"a", "b"}}},
+		{"an empty variable is unset", prefs.Sandbox{Pull: "never", StaticMCP: []string{"pencil"}},
+			map[string]string{"HQ_SBX_TEMPLATE": " ", "HQ_SBX_PULL": " ", "HQ_SBX_STATIC_MCP": ","},
+			sbx.Options{Pull: "never", StaticMCP: []string{"pencil"}}},
+		{"an image named with its registry is pulled", prefs.Sandbox{Template: "ghcr.io/o/i:latest"}, nil,
+			sbx.Options{Template: "ghcr.io/o/i:latest", Pull: "always"}},
+		{"a local tag is left to sbx", prefs.Sandbox{Template: " sbx-image:local "}, nil,
+			sbx.Options{Template: "sbx-image:local"}},
+		{"a local tag for one command", prefs.Sandbox{Template: "ghcr.io/o/i:latest"},
+			map[string]string{"HQ_SBX_TEMPLATE": "sbx-image:local"},
+			sbx.Options{Template: "sbx-image:local"}},
+		{"the file's pull policy wins over the default", prefs.Sandbox{Template: "ghcr.io/o/i:latest", Pull: " missing "}, nil,
+			sbx.Options{Template: "ghcr.io/o/i:latest", Pull: "missing"}},
+		{"the file's pull policy for a local tag", prefs.Sandbox{Template: "sbx-image:local", Pull: "never"}, nil,
+			sbx.Options{Template: "sbx-image:local", Pull: "never"}},
+		{"an empty pull policy variable leaves the default", prefs.Sandbox{Template: "ghcr.io/o/i:latest"},
+			map[string]string{"HQ_SBX_PULL": " "},
+			sbx.Options{Template: "ghcr.io/o/i:latest", Pull: "always"}},
 	} {
 		f := newFakes()
 		f.prefs.Sandbox = c.prefs
@@ -199,6 +213,42 @@ func TestNewCreationFailureNamesTheSandboxSettings(t *testing.T) {
 	_, _, errOut = f.run("new", "a")
 	if want := "hq: sbx: error: image not found; created with sandbox.template sbx-image:local, sandbox.staticMcp pencil (/home/u/.config/hq/preferences.json)\n"; errOut != want {
 		t.Fatalf("%q", errOut)
+	}
+}
+
+// sbx's error names the pull policy in effect and where it came from: hq's
+// own for an image named with its registry, the file's or the variable's
+// (#372).
+func TestNewCreationFailureNamesThePullPolicy(t *testing.T) {
+	const file = "/home/u/.config/hq/preferences.json"
+	for _, c := range []struct {
+		name  string
+		prefs prefs.Sandbox
+		env   map[string]string
+		want  string
+	}{
+		{"hq's default", prefs.Sandbox{Template: "ghcr.io/o/i:latest", StaticMCP: []string{"pencil"}}, nil,
+			"sandbox.template ghcr.io/o/i:latest, sandbox.staticMcp pencil (" + file + "), sandbox.pull always (hq's default for an image named with its registry)"},
+		{"the file's", prefs.Sandbox{Template: "ghcr.io/o/i:latest", Pull: "missing", StaticMCP: []string{"pencil"}}, nil,
+			"sandbox.template ghcr.io/o/i:latest, sandbox.staticMcp pencil, sandbox.pull missing (" + file + ")"},
+		{"the variable's", prefs.Sandbox{Template: "ghcr.io/o/i:latest"}, map[string]string{"HQ_SBX_PULL": "sometimes"},
+			"sandbox.template ghcr.io/o/i:latest (" + file + "), sandbox.pull sometimes (HQ_SBX_PULL)"},
+		{"none for a local tag", prefs.Sandbox{Template: "sbx-image:local"}, nil,
+			"sandbox.template sbx-image:local (" + file + ")"},
+		{"the file named once around a variable", prefs.Sandbox{Template: "sbx-image:local", Pull: "never"}, map[string]string{"HQ_SBX_STATIC_MCP": "pencil"},
+			"sandbox.template sbx-image:local, sandbox.pull never (" + file + "), sandbox.staticMcp pencil (HQ_SBX_STATIC_MCP)"},
+	} {
+		f := newFakes()
+		f.env["HOME"] = "/home/u"
+		for k, v := range c.env {
+			f.env[k] = v
+		}
+		f.prefs.Sandbox = c.prefs
+		f.sbx.createErr = &proc.Error{Name: "sbx", Msg: "error: pull failed"}
+		code, _, errOut := f.run("new", "a")
+		if want := "hq: sbx: error: pull failed; created with " + c.want + "\n"; code != ExitEnvironment || errOut != want {
+			t.Errorf("%s: exit %d %q", c.name, code, errOut)
+		}
 	}
 }
 
@@ -422,6 +472,30 @@ func TestNewRefusesSetupsInTheWrongForm(t *testing.T) {
 	}
 }
 
+// A setup's pull policy is its own: the file's, else the default for its
+// image; HQ_SBX_PULL is the default setup's only (#372).
+func TestNewWithASetupGivesItsOwnPullPolicy(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		setup prefs.Sandbox
+		want  string
+	}{
+		{"the file's", prefs.Sandbox{Template: "img:local", Pull: "never", Model: "qwen-local"}, "never"},
+		{"an image named with its registry", prefs.Sandbox{Template: "ghcr.io/o/i:latest", Model: "qwen-local"}, "always"},
+		{"a local tag", prefs.Sandbox{Template: "img:local", Model: "qwen-local"}, ""},
+	} {
+		f := setupFakes()
+		f.env["HQ_SBX_PULL"] = "missing" // the default's only
+		f.prefs.Sandboxes["local"] = c.setup
+		if code, _, errOut := f.run("new", "43", "--setup", "local"); code != 0 {
+			t.Fatalf("%s: exit %d %q", c.name, code, errOut)
+		}
+		if len(f.sbx.createdWith) != 1 || f.sbx.createdWith[0].Pull != c.want || f.sbx.createdWith[0].Model != "qwen-local" {
+			t.Errorf("%s: created with %+v", c.name, f.sbx.createdWith)
+		}
+	}
+}
+
 // sbx's error for a setup names the setup's settings and the file.
 func TestNewSetupCreationFailureNamesTheSetupsSettings(t *testing.T) {
 	f := setupFakes()
@@ -431,6 +505,12 @@ func TestNewSetupCreationFailureNamesTheSetupsSettings(t *testing.T) {
 	want := "hq: sbx: error: the model feature is not enabled; created with sandboxes.local.template img:local, sandboxes.local.staticMcp docs, sandboxes.local.model qwen-local, sandboxes.local.provider lmstudio (/home/u/.config/hq/preferences.json)\n"
 	if code != ExitEnvironment || errOut != want {
 		t.Fatalf("exit %d %q", code, errOut)
+	}
+	// A setup's pull policy is named under its key.
+	f.prefs.Sandboxes["local"] = prefs.Sandbox{Template: "ghcr.io/o/i:latest", Model: "qwen-local"}
+	_, _, errOut = f.run("new", "a", "--setup", "local")
+	if want := "hq: sbx: error: the model feature is not enabled; created with sandboxes.local.template ghcr.io/o/i:latest, sandboxes.local.model qwen-local (/home/u/.config/hq/preferences.json), sandboxes.local.pull always (hq's default for an image named with its registry)\n"; errOut != want {
+		t.Fatalf("%q", errOut)
 	}
 }
 

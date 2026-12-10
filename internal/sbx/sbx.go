@@ -94,8 +94,11 @@ func (c Client) version() string {
 // Options are what a sandbox is created with besides its workspace; the
 // zero value is sbx's defaults.
 type Options struct {
-	Name      string   // the sandbox's name, --name; sbx's own when empty
-	Template  string   // the image, sbx create --template
+	Name     string // the sandbox's name, --name; sbx's own when empty
+	Template string // the image, sbx create --template
+	// Pull is how sbx fetches the image as it creates the sandbox, --pull
+	// (always, missing or never; sbx's own policy when empty, #372).
+	Pull      string
 	StaticMCP []string // MCP servers registered with sbx mcp add, --static-mcp
 	// Model and Provider are the model sbx serves the agent's API calls
 	// from, --model and --provider (#135).
@@ -122,6 +125,9 @@ func (c Client) Create(workspace string, o Options) error {
 	if o.Template != "" {
 		args = append(args, "--template", o.Template)
 	}
+	if o.Pull != "" {
+		args = append(args, "--pull", o.Pull)
+	}
 	if len(o.StaticMCP) > 0 {
 		args = append(args, "--static-mcp", strings.Join(o.StaticMCP, ","))
 	}
@@ -133,6 +139,23 @@ func (c Client) Create(workspace string, o Options) error {
 	}
 	_, err = c.run(append(args, "claude", ws)...)
 	return err
+}
+
+// DefaultPull is the pull policy for a template the user gave none for
+// (#372): "always" when the image is named with its registry, so a
+// sandbox gets the tag as the registry has it now and not a copy sbx
+// fetched earlier, which sbx's own policy for a Claude sandbox from a
+// template, missing, keeps for good; "" otherwise, leaving sbx's own
+// policy to a local tag (sbx template load), which a pull would look up
+// on Docker Hub. The registry is told as Docker tells it: the part
+// before the first slash, when it has a dot or a colon, is localhost or
+// has a capital letter; without it the name is Docker Hub's or local.
+func DefaultPull(template string) string {
+	host, _, ok := strings.Cut(template, "/")
+	if ok && (strings.ContainsAny(host, ".:") || host == "localhost" || host != strings.ToLower(host)) {
+		return "always"
+	}
+	return ""
 }
 
 // Stop stops a sandbox, ending every session in it; its state is kept.

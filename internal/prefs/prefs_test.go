@@ -88,19 +88,22 @@ func TestWritingWhereNoFileCanBeFails(t *testing.T) {
 // file for its own reasons keeps them as they are (#58).
 func TestSandboxSettingsAreReadAndKept(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "preferences.json")
-	if err := os.WriteFile(path, []byte(`{"sandbox":{"template":"sbx-image:local","staticMcp":["pencil","docs"],"later":1},"sort":"repo"}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(`{"sandbox":{"template":"sbx-image:local","pull":"never","staticMcp":["pencil","docs"],"later":1},"sort":"repo"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	p := Load(path)
-	if p.Sandbox.Template != "sbx-image:local" || strings.Join(p.Sandbox.StaticMCP, ",") != "pencil,docs" {
+	if p.Sandbox.Template != "sbx-image:local" || p.Sandbox.Pull != "never" || strings.Join(p.Sandbox.StaticMCP, ",") != "pencil,docs" {
 		t.Fatalf("%+v", p.Sandbox)
+	}
+	if def, err := p.Setup("default"); err != nil || def.Pull != "never" {
+		t.Fatalf("default %+v %v", def, err)
 	}
 	p.Sort = "state"
 	if err := Save(path, p); err != nil {
 		t.Fatal(err)
 	}
 	data, _ := os.ReadFile(path)
-	if !strings.Contains(string(data), `"later": 1`) || !strings.Contains(string(data), `"sort": "state"`) {
+	if !strings.Contains(string(data), `"later": 1`) || !strings.Contains(string(data), `"sort": "state"`) || !strings.Contains(string(data), `"pull": "never"`) {
 		t.Fatalf("%s", data)
 	}
 	if q := Load(path); q.Sandbox.Template != "sbx-image:local" || len(q.Sandbox.StaticMCP) != 2 {
@@ -112,12 +115,12 @@ func TestSandboxSettingsAreReadAndKept(t *testing.T) {
 // model and provider, and kept as the user wrote them (#135).
 func TestSetupsAreReadAndKept(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "preferences.json")
-	if err := os.WriteFile(path, []byte(`{"sandbox":{"template":"img:claude"},"sandboxes":{"local":{"template":"img:local","staticMcp":["docs"],"model":"qwen-local","provider":"lmstudio","later":2},"plain":{}}}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(`{"sandbox":{"template":"img:claude"},"sandboxes":{"local":{"template":"img:local","pull":"missing","staticMcp":["docs"],"model":"qwen-local","provider":"lmstudio","later":2},"plain":{}}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	p := Load(path)
 	local, err := p.Setup("local")
-	if err != nil || local.Template != "img:local" || strings.Join(local.StaticMCP, ",") != "docs" || local.Model != "qwen-local" || local.Provider != "lmstudio" {
+	if err != nil || local.Template != "img:local" || local.Pull != "missing" || strings.Join(local.StaticMCP, ",") != "docs" || local.Model != "qwen-local" || local.Provider != "lmstudio" {
 		t.Fatalf("%+v %v", local, err)
 	}
 	if def, err := p.Setup("default"); err != nil || def.Template != "img:claude" || def.Model != "" {
@@ -174,6 +177,8 @@ func TestSetupsInTheWrongFormAreRefused(t *testing.T) {
 		{`{"sandboxes":[{"model":"qwen-local"}]}`, `"sandboxes" should be an object of setups by name, not a list`},
 		{`{"sandboxes":{"local":"qwen-local"}}`, `"sandboxes.local" should be an object of settings, not a string`},
 		{`{"sandboxes":{"local":{"model":5}}}`, `"sandboxes.local.model" should be a string, not a number`},
+		{`{"sandbox":{"pull":true}}`, `"sandbox.pull" should be a string, not true or false`},
+		{`{"sandboxes":{"local":{"pull":["always"]}}}`, `"sandboxes.local.pull" should be a string, not a list`},
 		{`{"sandbox":{"staticMcp":"docs"}}`, `"sandbox.staticMcp" should be a list of names, not a string`},
 		{`{"sandbox":true}`, `"sandbox" should be an object of settings, not true or false`},
 		{`{"sandboxes":{"local":{"staticMcp":["docs",5]}}}`, `"sandboxes.local.staticMcp[1]" should be a string, not a number`},

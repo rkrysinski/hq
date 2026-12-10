@@ -301,8 +301,13 @@ func findOrCreateSandbox(out io.Writer, d deps, all []sbx.Sandbox, root string, 
 // of the default setup, for scripts and tests.
 const (
 	templateEnv  = "HQ_SBX_TEMPLATE"
+	pullEnv      = "HQ_SBX_PULL"
 	staticMCPEnv = "HQ_SBX_STATIC_MCP" // comma-separated
 )
+
+// defaultPullFrom is where a pull policy hq chose itself comes from
+// (sbx.DefaultPull), for sbx's error about it.
+const defaultPullFrom = "hq's default for an image named with its registry"
 
 // sandboxSpec is what hq creates the sandbox of a setup with: the sbx
 // options, the sandbox's name included (none for the default: sbx's own);
@@ -316,7 +321,8 @@ type sandboxSpec struct {
 
 // sandboxSpecOf reads the settings hq creates a sandbox of the setup with
 // (#58, #135), from the preferences file, those of the default each from
-// its environment variable when set. The setup's sandbox name is left for
+// its environment variable when set; with no pull policy set, the image's
+// default (sbx.DefaultPull, #372). The setup's sandbox name is left for
 // the caller, who knows the repository. An unknown setup is refused, and
 // so is any while the file's setups are wrong (prefs.InFile), naming it.
 func sandboxSpecOf(d deps, setup string) (sandboxSpec, error) {
@@ -357,18 +363,33 @@ func sandboxSpecOf(d deps, setup string) (sandboxSpec, error) {
 	if r.Provider = strings.TrimSpace(p.Provider); r.Provider != "" {
 		named = append(named, key+"provider "+r.Provider, "")
 	}
-	// Settings from the same place share its name: "a, b (where)".
+	if r.Pull = strings.TrimSpace(env(pullEnv)); r.Pull != "" {
+		named = append(named, key+"pull "+r.Pull, pullEnv)
+	} else if r.Pull = strings.TrimSpace(p.Pull); r.Pull != "" {
+		named = append(named, key+"pull "+r.Pull, "")
+	} else if r.Pull = sbx.DefaultPull(r.Template); r.Pull != "" {
+		named = append(named, key+"pull "+r.Pull, defaultPullFrom)
+	}
+	// Settings from the same place share its name, "a, b (where)", the
+	// places in the order of their first setting.
+	var places []string
+	byPlace := map[string][]string{}
 	for i := 0; i < len(named); i += 2 {
+		where := named[i+1]
+		if byPlace[where] == nil {
+			places = append(places, where)
+		}
+		byPlace[where] = append(byPlace[where], named[i])
+	}
+	for _, where := range places {
 		if r.from != "" {
 			r.from += ", "
 		}
-		r.from += named[i]
-		if i+2 >= len(named) || named[i+3] != named[i+1] {
-			where := named[i+1]
-			if where == "" {
-				where = file
-			}
-			r.from += " (" + where + ")"
+		r.from += strings.Join(byPlace[where], ", ") + " ("
+		if where == "" {
+			r.from += file + ")"
+		} else {
+			r.from += where + ")"
 		}
 	}
 	return r, nil
