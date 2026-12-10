@@ -1,0 +1,13 @@
+$ hq new a; hq new b --setup local; hq new c --setup built; hq new d; cat ../sbx/creates.log
+creating a sandbox for repo (first time only; log in to Claude when the session asks)
+started a in repo (sandbox claude-repo); enter it with: hq go a
+creating the local sandbox hq-local-repo for repo (first time only; log in to Claude when the session asks)
+started b in repo (sandbox hq-local-repo); enter it with: hq go b
+creating the built sandbox hq-built-repo for repo (first time only; log in to Claude when the session asks)
+started c in repo (sandbox hq-built-repo); enter it with: hq go c
+started d in repo (sandbox claude-repo); enter it with: hq go d
+--no-progress --template ghcr.io/example/sbx-image:latest --pull always claude /tmp/hq-stub-2507944986/repo
+run --detach --name hq-local-repo --template ghcr.io/example/sbx-image:latest --pull always --model qwen-local --provider lmstudio claude /tmp/hq-stub-2507944986/repo
+--no-progress --name hq-built-repo --template sbx-image:local claude /tmp/hq-stub-2507944986/repo
+$ 
+built at 10f9d250fb34fea725e8b9f7aa373e0a231ab6ab

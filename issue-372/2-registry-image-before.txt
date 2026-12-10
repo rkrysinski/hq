@@ -1,0 +1,13 @@
+$ cat ../home/.config/hq/preferences.json; hqb new a; cat ../sbx/creates.log
+{
+  "sandbox": { "template": "ghcr.io/example/sbx-image:latest" },
+  "sandboxes": {
+    "local": { "template": "ghcr.io/example/sbx-image:latest", "model": "qwen-local", "provider": "lmstudio" },
+    "built": { "template": "sbx-image:local" }
+  }
+}
+creating a sandbox for repo (first time only; log in to Claude when the session asks)
+started a in repo (sandbox claude-repo); enter it with: hq go a
+--no-progress --template ghcr.io/example/sbx-image:latest claude /tmp/hq-stub-2507944986/repo
+$
+built at e7baa19da95bdfc816f39ec72c85f7e4d0edb087 (origin/dev, --before)

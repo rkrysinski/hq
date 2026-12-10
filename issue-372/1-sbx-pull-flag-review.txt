@@ -1,0 +1,45 @@
+sbx version v0.48.0 5caf923e0587d376848f6f388eca3e0f5ca00e2d
+sbx create --no-progress --name hq-local-app --template ghcr.io/o/i:latest --pull always --static-mcp a,b claude /w/app  accepted
+sbx run --detach --name hq-local-app --template ghcr.io/o/i:latest --pull always --static-mcp a,b --model m --provider p claude /w/app accepted
+-- the help of --pull:
+create: --pull string                 Image pull policy (always|missing|never; default: never for saved local snapshots, missing for v3 kit compositions, otherwise always)
+run:    --pull string                 Image pull policy (always|missing|never; default: never for saved local snapshots, missing for v3 kit compositions, otherwise always)
+-- a flag the parser does not know, as a control:
+sbx create --no-progress --pulll always claude /w/app                                                                    REJECTED: error: unknown flag: --pulll
+
+sbx version v0.53.0 2c62838074738845f8f1096ff5f8920df61152fb
+sbx create --no-progress --name hq-local-app --template ghcr.io/o/i:latest --pull always --static-mcp a,b claude /w/app  accepted
+sbx run --detach --name hq-local-app --template ghcr.io/o/i:latest --pull always --static-mcp a,b --model m --provider p claude /w/app accepted
+-- the help of --pull:
+create: --pull string                 Image pull policy (always|missing|never; default: never for saved local snapshots, missing for v3 kit compositions, otherwise always)
+run:    --pull string                 Image pull policy (always|missing|never; default: never for saved local snapshots, missing for v3 kit compositions, otherwise always)
+-- a flag the parser does not know, as a control:
+sbx create --no-progress --pulll always claude /w/app                                                                    REJECTED: error: unknown flag: --pulll
+
+sbx version v0.54.0 4bec4a5ce093466e54b034146965b143d065dc09
+sbx create --no-progress --name hq-local-app --template ghcr.io/o/i:latest --pull always --static-mcp a,b claude /w/app  accepted
+sbx run --detach --name hq-local-app --template ghcr.io/o/i:latest --pull always --static-mcp a,b --model m --provider p claude /w/app accepted
+-- the help of --pull:
+create: --pull string                 Image pull policy (always|missing|never; default: never for saved local snapshots, missing for v3 kit compositions, otherwise always)
+run:    --pull string                 Image pull policy when creating a sandbox; ignored when reattaching (always|missing|never; default: never for saved local snapshots, missing for v3 kit compositions, otherwise always)
+-- a flag the parser does not know, as a control:
+sbx create --no-progress --pulll always claude /w/app                                                                    REJECTED: error: unknown flag: --pulll
+
+sbx version v0.55.0 4e3a1998da25c1634f14e4c6ddc6ccefc9904449 (build 46441190749.1)
+sbx create --no-progress --name hq-local-app --template ghcr.io/o/i:latest --pull always --static-mcp a,b claude /w/app  accepted
+sbx run --detach --name hq-local-app --template ghcr.io/o/i:latest --pull always --static-mcp a,b --model m --provider p claude /w/app accepted
+-- the help of --pull:
+create: --pull string                 Image pull policy (always|missing|never; default: never for saved local snapshots, missing for v3 kit compositions, otherwise always)
+run:    --pull string                 Image pull policy when creating a sandbox; ignored when reattaching (always|missing|never; default: never for saved local snapshots, missing for v3 kit compositions, otherwise always)
+-- a flag the parser does not know, as a control:
+sbx create --no-progress --pulll always claude /w/app                                                                    REJECTED: error: unknown flag: --pulll
+
+sbx version v0.56.0 2b95432640d336c41dba1c8fe465a6d10d05468d (build 48147773567.1)
+sbx create --no-progress --name hq-local-app --template ghcr.io/o/i:latest --pull always --static-mcp a,b claude /w/app  accepted
+sbx run --detach --name hq-local-app --template ghcr.io/o/i:latest --pull always --static-mcp a,b --model m --provider p claude /w/app accepted
+-- the help of --pull:
+create: --pull string                 Image pull policy (always|missing|never; default: never for saved local snapshots, missing for v3 kit compositions, otherwise always)
+run:    --pull string                 Image pull policy when creating a sandbox; ignored when reattaching (always|missing|never; default: never for saved local snapshots, missing for v3 kit compositions, otherwise always)
+-- a flag the parser does not know, as a control:
+sbx create --no-progress --pulll always claude /w/app                                                                    REJECTED: error: unknown flag: --pulll
+

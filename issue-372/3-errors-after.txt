@@ -1,0 +1,15 @@
+$ cd ../lib; SBX_STUB_CREATE_ERR='pull access denied' hq new e; echo "exit $?"; SBX_STUB_CREATE_ERR='pull access denied' HQ_SBX_PULL=missing hq new e; echo "exit $?"; SBX_STUB_CREATE_ERR='image not found' HQ_SBX_TEMPLATE=sbx-image:local hq new e; echo "exit $?"; cat ../sbx/creates.log | tail -3
+creating a sandbox for lib (first time only; log in to Claude when the session asks)
+hq: sbx: error: pull access denied; created with sandbox.template ghcr.io/example/sbx-image:latest (/tmp/hq-stub-2507944986/home/.config/hq/preferences.json), sandbox.pull always (hq's default for an image named with its registry)
+exit 3
+creating a sandbox for lib (first time only; log in to Claude when the session asks)
+hq: sbx: error: pull access denied; created with sandbox.template ghcr.io/example/sbx-image:latest (/tmp/hq-stub-2507944986/home/.config/hq/preferences.json), sandbox.pull missing (HQ_SBX_PULL)
+exit 3
+creating a sandbox for lib (first time only; log in to Claude when the session asks)
+hq: sbx: error: image not found; created with sandbox.template sbx-image:local (HQ_SBX_TEMPLATE)
+exit 3
+--no-progress --template ghcr.io/example/sbx-image:latest --pull always claude /tmp/hq-stub-2507944986/lib
+--no-progress --template ghcr.io/example/sbx-image:latest --pull missing claude /tmp/hq-stub-2507944986/lib
+--no-progress --template sbx-image:local claude /tmp/hq-stub-2507944986/lib
+$ 
+built at 10f9d250fb34fea725e8b9f7aa373e0a231ab6ab
