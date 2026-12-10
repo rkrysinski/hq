@@ -363,7 +363,6 @@ func sandboxSpecOf(d deps, setup string) (sandboxSpec, error) {
 	if r.Provider = strings.TrimSpace(p.Provider); r.Provider != "" {
 		named = append(named, key+"provider "+r.Provider, "")
 	}
-	// Last, so that hq's own default does not split the file's settings.
 	if r.Pull = strings.TrimSpace(env(pullEnv)); r.Pull != "" {
 		named = append(named, key+"pull "+r.Pull, pullEnv)
 	} else if r.Pull = strings.TrimSpace(p.Pull); r.Pull != "" {
@@ -371,18 +370,26 @@ func sandboxSpecOf(d deps, setup string) (sandboxSpec, error) {
 	} else if r.Pull = sbx.DefaultPull(r.Template); r.Pull != "" {
 		named = append(named, key+"pull "+r.Pull, defaultPullFrom)
 	}
-	// Settings from the same place share its name: "a, b (where)".
+	// Settings from the same place share its name, "a, b (where)", the
+	// places in the order of their first setting.
+	var places []string
+	byPlace := map[string][]string{}
 	for i := 0; i < len(named); i += 2 {
+		where := named[i+1]
+		if byPlace[where] == nil {
+			places = append(places, where)
+		}
+		byPlace[where] = append(byPlace[where], named[i])
+	}
+	for _, where := range places {
 		if r.from != "" {
 			r.from += ", "
 		}
-		r.from += named[i]
-		if i+2 >= len(named) || named[i+3] != named[i+1] {
-			where := named[i+1]
-			if where == "" {
-				where = file
-			}
-			r.from += " (" + where + ")"
+		r.from += strings.Join(byPlace[where], ", ") + " ("
+		if where == "" {
+			r.from += file + ")"
+		} else {
+			r.from += where + ")"
 		}
 	}
 	return r, nil

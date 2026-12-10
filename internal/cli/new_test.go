@@ -235,6 +235,8 @@ func TestNewCreationFailureNamesThePullPolicy(t *testing.T) {
 			"sandbox.template ghcr.io/o/i:latest (" + file + "), sandbox.pull sometimes (HQ_SBX_PULL)"},
 		{"none for a local tag", prefs.Sandbox{Template: "sbx-image:local"}, nil,
 			"sandbox.template sbx-image:local (" + file + ")"},
+		{"the file named once around a variable", prefs.Sandbox{Template: "sbx-image:local", Pull: "never"}, map[string]string{"HQ_SBX_STATIC_MCP": "pencil"},
+			"sandbox.template sbx-image:local, sandbox.pull never (" + file + "), sandbox.staticMcp pencil (HQ_SBX_STATIC_MCP)"},
 	} {
 		f := newFakes()
 		f.env["HOME"] = "/home/u"
